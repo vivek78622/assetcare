@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Companies collection
+    match /companies/{companyId} {
+      // Tasks subcollection - role-based access
+      match /tasks/{taskId} {
+        allow read, write: if request.auth != null 
+          && resource.data.companyId == companyId
+          && (
+            // Managers can access all company tasks
+            (getUserRole() == 'manager' && getUserCompanyId() == companyId) ||
+            // Workers can only access their assigned tasks
+            (getUserRole() == 'worker' && resource.data.assignedTo == request.auth.uid)
+          );
+      }
+      
+      // Reports subcollection - manager only
+      match /reports/{reportId} {
+        allow read, write: if request.auth != null 
+          && getUserRole() == 'manager' 
+          && getUserCompanyId() == companyId;
+      }
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Helper functions
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    
+    function getUserCompanyId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+  }
+}

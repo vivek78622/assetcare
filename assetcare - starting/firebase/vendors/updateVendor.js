@@ -1,0 +1,1 @@
+export { updateVendor } from './vendorService';

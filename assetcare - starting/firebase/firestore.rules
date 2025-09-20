@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users can read/write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Company data - managers can read/write their company
+    match /companies/{companyId} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == companyId;
+    }
+    
+    // Reports - company scoped access
+    match /reports/{reportId} {
+      allow read: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId;
+      
+      allow create: if request.auth != null &&
+        request.auth.uid == resource.data.completedBy &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['manager', 'worker'];
+      
+      // Reports are immutable once created
+      allow update, delete: if false;
+    }
+    
+    // Equipment - company scoped
+    match /equipment/{equipmentId} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId;
+    }
+    
+    // Tasks - company scoped
+    match /tasks/{taskId} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId;
+    }
+    
+    // Templates - company scoped
+    match /templates/{templateId} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId;
+    }
+    
+    // Notifications - user scoped
+    match /notifications/{notificationId} {
+      allow read, write: if request.auth != null &&
+        request.auth.uid == resource.data.userId;
+    }
+    
+    // Vendors - company scoped
+    match /vendors/{vendorId} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == resource.data.companyId;
+    }
+  }
+}

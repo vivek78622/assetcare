@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Reports folder - only managers can access
+    match /reports/{fileName} {
+      allow read, write: if request.auth != null 
+        && getUserRole() == 'manager';
+    }
+    
+    // Helper function to get user role
+    function getUserRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+    }
+  }
+}

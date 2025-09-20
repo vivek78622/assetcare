@@ -1,0 +1,31 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Equipment images - company members can read/write
+    match /equipment/{companyId}/{allPaths=**} {
+      allow read, write: if request.auth != null && 
+        get(/databases/(default)/documents/users/$(request.auth.uid)).data.companyId == companyId;
+    }
+    
+    // Worker reports - workers can upload, managers can read
+    match /workerReports/{workerId}/{allPaths=**} {
+      allow read: if request.auth != null && 
+        (request.auth.uid == workerId || 
+         get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'manager');
+      allow write: if request.auth != null && request.auth.uid == workerId;
+    }
+    
+    // Vendor documents - company members can read/write
+    match /vendorDocs/{companyId}/{allPaths=**} {
+      allow read, write: if request.auth != null && 
+        get(/databases/(default)/documents/users/$(request.auth.uid)).data.companyId == companyId;
+    }
+    
+    // Vendor contracts - managers can upload, workers can read
+    match /vendors/{vendorId}/contracts/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && 
+        get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    }
+  }
+}

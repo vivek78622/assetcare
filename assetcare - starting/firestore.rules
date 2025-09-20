@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users collection
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && 
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Companies collection
+    match /companies/{companyId} {
+      allow read, write: if request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId == companyId;
+    }
+    
+    // Tasks collection
+    match /tasks/{taskId} {
+      allow read: if request.auth != null && (
+        // Manager can read all company tasks
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+         resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId) ||
+        // Worker can read assigned tasks
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'worker' &&
+         resource.data.assignedTo == request.auth.uid)
+      );
+      
+      allow create: if request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+        request.resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+      
+      allow update: if request.auth != null && (
+        // Manager can update all company tasks
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+         resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId) ||
+        // Worker can update only assigned tasks and only specific fields
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'worker' &&
+         resource.data.assignedTo == request.auth.uid &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'progress', 'remarks', 'updatedAt', 'completionDate']))
+      );
+      
+      allow delete: if request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Equipment collection
+    match /equipment/{equipmentId} {
+      allow read, write: if request.auth != null && 
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Vendors collection
+    match /vendors/{vendorId} {
+      allow read, write: if request.auth != null && 
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Templates collection
+    match /templates/{templateId} {
+      allow read: if request.auth != null && 
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+      allow write: if request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Notifications collection
+    match /notifications/{notificationId} {
+      allow read, write: if request.auth != null && 
+        resource.data.userId == request.auth.uid &&
+        resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+    
+    // Reports collection
+    match /reports/{reportId} {
+      allow read: if request.auth != null && (
+        // Manager can read all company reports
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' &&
+         resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId) ||
+        // Worker can read their own reports
+        (resource.data.completedBy == request.auth.uid)
+      );
+      
+      allow create: if request.auth != null && 
+        request.resource.data.companyId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.companyId;
+    }
+  }
+}
